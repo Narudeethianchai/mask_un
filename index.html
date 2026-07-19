@@ -3,9 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teachable Machine Image Model</title>
+    <title>Teachable Machine Image Model (3s Intermittent)</title>
     
-    <!-- สไตล์ CSS เพิ่มความสวยงามและจัดแต่ง Layout -->
     <style>
         :root {
             --primary-color: #4f46e5;
@@ -55,7 +54,7 @@
             background-color: var(--primary-color);
             color: white;
             border: none;
-            padding: 12px 30px;
+            padding: 14px 30px;
             font-size: 16px;
             font-weight: 600;
             border-radius: 8px;
@@ -82,17 +81,16 @@
             margin: 20px auto;
             border: 4px solid #e2e8f0;
             border-radius: 12px;
-            width: 250px;
-            height: 250px;
+            width: 200px;
+            height: 200px;
             overflow: hidden;
             display: flex;
             justify-content: center;
             align-items: center;
             background-color: #edf2f7;
-            position: relative;
         }
 
-        /* ปรับรูปทรงกล้องให้พอดีกรอบ */
+        /* บังคับขนาดแคนวาสของกล้องให้พอดีกรอบ */
         #webcam-container canvas {
             width: 100% !important;
             height: 100% !important;
@@ -111,10 +109,12 @@
             justify-content: space-between;
             align-items: center;
             background-color: #f1f5f9;
-            padding: 10px 15px;
+            padding: 12px 15px;
             border-radius: 8px;
             font-size: 15px;
             font-weight: 500;
+            border-left: 4px solid #cbd5e1;
+            transition: all 0.3s ease;
         }
 
         .class-name {
@@ -131,102 +131,110 @@
 
 <div class="container">
     <h2>Teachable Machine Image Model</h2>
-    <div class="subtitle">ระบบตรวจจับและวิเคราะห์ภาพถ่าย (วิเคราะห์ทุก ๆ 3 วินาที)</div>
+    <div class="subtitle">ระบบวิเคราะห์ภาพถ่าย (อัปเดตผลลัพธ์ทุก ๆ 3 วินาที)</div>
     
     <button type="button" id="start-btn" onclick="init()">เริ่มเปิดกล้องทำงาน</button>
     
-    <div id="webcam-container">
-        <!-- กล้องจะปรากฏตรงนี้ -->
-    </div>
-    
-    <div id="label-container">
-        <!-- ผลลัพธ์การ Predict จะปรากฏตรงนี้ -->
-    </div>
+    <div id="webcam-container"></div>
+    <div id="label-container"></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
 
 <script type="text/javascript">
-    // ลิงก์โมเดลของคุณจาก Teachable Machine
-    const URL = "https://teachablemachine.withgoogle.com/models/tCD2cyx8sq/";
+    // ลิงก์โมเดลของคุณจาก Teachable Machine[cite: 1]
+    const URL = "https://teachablemachine.withgoogle.com/models/tCD2cyx8sq/";[cite: 1]
 
     let model, webcam, labelContainer, maxPredictions;
-    let predictInterval; // ตัวแปรสำหรับเก็บค่า Interval 3 วินาที
+    let lastPredictTime = 0; // ตัวแปรสำหรับจับเวลาล่าสุดที่ทำการอัปเดตข้อความ
 
-    // โหลดโมเดลและตั้งค่ากล้อง
+    // ฟังก์ชันเริ่มต้นโหลดโมเดลและตั้งค่ากล้อง[cite: 1]
     async function init() {
-        // ปิดปุ่มเปิดกล้องชั่วคราวหลังจากกดเพื่อป้องกันการกดซ้ำ
-        document.getElementById("start-btn").disabled = true;
-        document.getElementById("start-btn").innerText = "กำลังเริ่มต้นระบบ...";
+        // เปลี่ยนสถานะปุ่มเพื่อป้องกันการกดซ้ำ
+        const startBtn = document.getElementById("start-btn");
+        startBtn.disabled = true;
+        startBtn.innerText = "กำลังโหลดโมเดล...";
 
-        const modelURL = URL + "model.json";
-        const metadataURL = URL + "metadata.json";
+        const modelURL = URL + "model.json";[cite: 1]
+        const metadataURL = URL + "metadata.json";[cite: 1]
 
-        // โหลดโมเดล
-        model = await tmImage.load(modelURL, metadataURL);
-        maxPredictions = model.getTotalClasses();
+        // โหลดโมเดล[cite: 1]
+        model = await tmImage.load(modelURL, metadataURL);[cite: 1]
+        maxPredictions = model.getTotalClasses();[cite: 1]
 
-        // ตั้งค่ากล้อง (ปรับความกว้าง/สูงเป็น 250px เพื่อให้เหมาะกับดีไซน์ใหม่)
-        const flip = true; 
-        webcam = new tmImage.Webcam(250, 250, flip); 
-        await webcam.setup(); // ขออนุญาตเข้าถึงกล้อง
-        await webcam.play();
-
-        // แสดงผลกล้องบนหน้าเว็บ
-        document.getElementById("webcam-container").appendChild(webcam.canvas);
-        labelContainer = document.getElementById("label-container");
+        // ตั้งค่ากล้อง[cite: 1]
+        const flip = true;[cite: 1]
+        webcam = new tmImage.Webcam(200, 200, flip); // ขนาดกว้าง, สูง, พลิกซ้ายขวา[cite: 1]
+        await webcam.setup(); // ขอสิทธิ์เข้าถึงกล้อง[cite: 1]
+        await webcam.play();[cite: 1]
         
-        // สร้างโครงสร้าง HTML รอไว้สำหรับแสดงผลลัพธ์แบบสวยงาม
+        // รัน Loop ของระบบ[cite: 1]
+        window.requestAnimationFrame(loop);[cite: 1]
+
+        // แสดงผลกล้องในกล่องที่จัดเตรียมไว้[cite: 1]
+        document.getElementById("webcam-container").appendChild(webcam.canvas);[cite: 1]
+        labelContainer = document.getElementById("label-container");[cite: 1]
+        
+        // สร้างกล่องสไตล์สำหรับแสดงคลาสและผลเปอร์เซ็นต์แบบสวยงาม
         for (let i = 0; i < maxPredictions; i++) { 
             const row = document.createElement("div");
             row.className = "prediction-row";
             
             const nameSpan = document.createElement("span");
             nameSpan.className = "class-name";
+            nameSpan.innerText = "กำลังรอผลวิเคราะห์...";
             
             const probSpan = document.createElement("span");
             probSpan.className = "probability";
+            probSpan.innerText = "0%";
             
             row.appendChild(nameSpan);
             row.appendChild(probSpan);
-            labelContainer.appendChild(row);
+            labelContainer.appendChild(row);[cite: 1]
         }
 
-        document.getElementById("start-btn").innerText = "กล้องกำลังทำงาน...";
-
-        // เรียกใช้งานกล้องต่อเนื่องเพื่อให้เห็นภาพเคลื่อนไหว
-        window.requestAnimationFrame(loop);
-
-        // จุดสำคัญ: เรียกฟังก์ชัน predict() ทุก ๆ 3,000 มิลลิวินาที (3 วินาที)
-        predictInterval = setInterval(async () => {
-            await predict();
-        }, 3000);
-        
-        // เรียกทำครั้งแรกทันทีที่เปิดกล้องสำเร็จ
-        await predict();
+        startBtn.innerText = "ระบบกำลังทำงาน";
+        // ตั้งเวลาเริ่มต้นปัจจุบัน
+        lastPredictTime = Date.now();
     }
 
-    // ฟังก์ชัน loop อัปเดตเฟรมภาพเคลื่อนไหวของกล้อง (แต่ไม่ได้สั่งทำนายตรงนี้แล้ว)
+    // ฟังก์ชัน Loop หลักที่กล้องต้องการใช้ในการดึงภาพ[cite: 1]
     async function loop() {
-        webcam.update(); 
-        window.requestAnimationFrame(loop);
+        webcam.update(); // อัปเดตเฟรมภาพของกล้องให้ขยับได้ลื่นไหลปกติ[cite: 1]
+        
+        // ตรวจสอบว่าเวลาปัจจุบัน ห่างจากเวลาที่ทายผลครั้งล่าสุดเกิน 3 วินาที (3000 มิลลิวินาที) หรือยัง
+        const currentTime = Date.now();
+        if (currentTime - lastPredictTime >= 3000) {
+            await predict(); // ถ้าครบ 3 วินาทีแล้ว ให้ทำการคำนวณและอัปเดตตัวหนังสือ
+            lastPredictTime = currentTime; // บันทึกเวลาล่าสุดไว้เช็คในรอบถัดไป
+        }
+
+        window.requestAnimationFrame(loop);[cite: 1]
     }
 
-    // ฟังก์ชันทำนายภาพจากกล้อง
+    // ฟังก์ชันประมวลผลและอัปเดตการแสดงผลหน้าเว็บ
     async function predict() {
-        if (!model || !webcam) return;
-        
-        const prediction = await model.predict(webcam.canvas);
+        // วิเคราะห์ภาพปัจจุบันจากแคนวาสของกล้อง[cite: 1]
+        const prediction = await model.predict(webcam.canvas);[cite: 1]
         
         for (let i = 0; i < maxPredictions; i++) {
             const className = prediction[i].className;
-            const probability = (prediction[i].probability * 100).toFixed(0) + "%"; // แสดงผลเป็นเปอร์เซ็นต์อ่านง่ายกว่า
+            // แปลงจากเลขทศนิยม (เช่น 0.95) ให้เป็นเปอร์เซ็นต์ที่เข้าใจง่าย (เช่น 95%)
+            const probabilityPercentage = (prediction[i].probability * 100).toFixed(0) + "%";
             
-            // นำผลลัพธ์ไปแสดงใน DOM ที่เตรียมไว้
             const row = labelContainer.childNodes[i];
             row.querySelector(".class-name").innerText = className;
-            row.querySelector(".probability").innerText = probability;
+            row.querySelector(".probability").innerText = probabilityPercentage;
+
+            // เพิ่มความกิมมิค: ถ้าคลาสไหนมีคะแนนมากกว่า 70% ให้เน้นแถบสีไฮไลต์สีม่วง
+            if (prediction[i].probability > 0.7) {
+                row.style.borderLeft = "4px solid var(--primary-color)";
+                row.style.backgroundColor = "#e0e7ff";
+            } else {
+                row.style.borderLeft = "4px solid #cbd5e1";
+                row.style.backgroundColor = "#f1f5f9";
+            }
         }
     }
 </script>
