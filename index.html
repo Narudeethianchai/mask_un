@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teachable Machine Image Model (3s Intermittent)</title>
+    <title>Teachable Machine Image Model (Fixed)</title>
     
     <style>
         :root {
@@ -90,7 +90,6 @@
             background-color: #edf2f7;
         }
 
-        /* บังคับขนาดแคนวาสของกล้องให้พอดีกรอบ */
         #webcam-container canvas {
             width: 100% !important;
             height: 100% !important;
@@ -114,7 +113,6 @@
             font-size: 15px;
             font-weight: 500;
             border-left: 4px solid #cbd5e1;
-            transition: all 0.3s ease;
         }
 
         .class-name {
@@ -131,110 +129,107 @@
 
 <div class="container">
     <h2>Teachable Machine Image Model</h2>
-    <div class="subtitle">ระบบวิเคราะห์ภาพถ่าย (อัปเดตผลลัพธ์ทุก ๆ 3 วินาที)</div>
+    <div class="subtitle">ระบบวิเคราะห์ภาพถ่าย (สแกนตรวจจับใหม่ทุก ๆ 3 วินาที)</div>
     
     <button type="button" id="start-btn" onclick="init()">เริ่มเปิดกล้องทำงาน</button>
     
     <div id="webcam-container"></div>
-    <div id="label-container"></div>
+    <div id="label-container">
+        <div class="prediction-row"><span class="class-name">กดปุ่มด้านบนเพื่อเริ่มการทำงาน</span></div>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
 
 <script type="text/javascript">
-    // ลิงก์โมเดลของคุณจาก Teachable Machine[cite: 1]
-    const URL = "https://teachablemachine.withgoogle.com/models/tCD2cyx8sq/";[cite: 1]
+    const URL = "https://teachablemachine.withgoogle.com/models/tCD2cyx8sq/";
 
     let model, webcam, labelContainer, maxPredictions;
-    let lastPredictTime = 0; // ตัวแปรสำหรับจับเวลาล่าสุดที่ทำการอัปเดตข้อความ
+    let lastPredictTime = 0;
 
-    // ฟังก์ชันเริ่มต้นโหลดโมเดลและตั้งค่ากล้อง[cite: 1]
     async function init() {
-        // เปลี่ยนสถานะปุ่มเพื่อป้องกันการกดซ้ำ
         const startBtn = document.getElementById("start-btn");
         startBtn.disabled = true;
-        startBtn.innerText = "กำลังโหลดโมเดล...";
+        startBtn.innerText = "กำลังเชื่อมต่อโมเดล...";
 
-        const modelURL = URL + "model.json";[cite: 1]
-        const metadataURL = URL + "metadata.json";[cite: 1]
+        try {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
 
-        // โหลดโมเดล[cite: 1]
-        model = await tmImage.load(modelURL, metadataURL);[cite: 1]
-        maxPredictions = model.getTotalClasses();[cite: 1]
+            // โหลดโมเดล
+            model = await tmImage.load(modelURL, metadataURL);
+            maxPredictions = model.getTotalClasses();
 
-        // ตั้งค่ากล้อง[cite: 1]
-        const flip = true;[cite: 1]
-        webcam = new tmImage.Webcam(200, 200, flip); // ขนาดกว้าง, สูง, พลิกซ้ายขวา[cite: 1]
-        await webcam.setup(); // ขอสิทธิ์เข้าถึงกล้อง[cite: 1]
-        await webcam.play();[cite: 1]
-        
-        // รัน Loop ของระบบ[cite: 1]
-        window.requestAnimationFrame(loop);[cite: 1]
-
-        // แสดงผลกล้องในกล่องที่จัดเตรียมไว้[cite: 1]
-        document.getElementById("webcam-container").appendChild(webcam.canvas);[cite: 1]
-        labelContainer = document.getElementById("label-container");[cite: 1]
-        
-        // สร้างกล่องสไตล์สำหรับแสดงคลาสและผลเปอร์เซ็นต์แบบสวยงาม
-        for (let i = 0; i < maxPredictions; i++) { 
-            const row = document.createElement("div");
-            row.className = "prediction-row";
+            // ตั้งค่ากล้อง
+            const flip = true;
+            webcam = new tmImage.Webcam(200, 200, flip);
+            await webcam.setup();
+            await webcam.play();
             
-            const nameSpan = document.createElement("span");
-            nameSpan.className = "class-name";
-            nameSpan.innerText = "กำลังรอผลวิเคราะห์...";
+            // แสดงภาพจากกล้อง
+            document.getElementById("webcam-container").innerHTML = "";
+            document.getElementById("webcam-container").appendChild(webcam.canvas);
+            labelContainer = document.getElementById("label-container");
             
-            const probSpan = document.createElement("span");
-            probSpan.className = "probability";
-            probSpan.innerText = "0%";
+            startBtn.innerText = "ระบบกล้องกำลังทำงาน";
             
-            row.appendChild(nameSpan);
-            row.appendChild(probSpan);
-            labelContainer.appendChild(row);[cite: 1]
+            // ตั้งค่าเวลาเริ่มต้นและสั่งลูป
+            lastPredictTime = Date.now();
+            window.requestAnimationFrame(loop);
+            
+        } catch (error) {
+            console.error(error);
+            startBtn.disabled = false;
+            startBtn.innerText = "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง";
+            alert("ไม่สามารถโหลดโมเดลหรือเปิดกล้องได้ กรุณาตรวจสอบลิงก์โมเดลหรือสิทธิ์การใช้กล้อง");
         }
-
-        startBtn.innerText = "ระบบกำลังทำงาน";
-        // ตั้งเวลาเริ่มต้นปัจจุบัน
-        lastPredictTime = Date.now();
     }
 
-    // ฟังก์ชัน Loop หลักที่กล้องต้องการใช้ในการดึงภาพ[cite: 1]
     async function loop() {
-        webcam.update(); // อัปเดตเฟรมภาพของกล้องให้ขยับได้ลื่นไหลปกติ[cite: 1]
-        
-        // ตรวจสอบว่าเวลาปัจจุบัน ห่างจากเวลาที่ทายผลครั้งล่าสุดเกิน 3 วินาที (3000 มิลลิวินาที) หรือยัง
-        const currentTime = Date.now();
-        if (currentTime - lastPredictTime >= 3000) {
-            await predict(); // ถ้าครบ 3 วินาทีแล้ว ให้ทำการคำนวณและอัปเดตตัวหนังสือ
-            lastPredictTime = currentTime; // บันทึกเวลาล่าสุดไว้เช็คในรอบถัดไป
+        if (webcam) {
+            webcam.update(); // สตรีมมิ่งกล้องให้ลื่นไหลสดตลอดเวลา
+            
+            // ตรวจจับเวลาปัจจุบันเพื่อรันทำนายทุก 3 วินาที (3000 มิลลิวินาที)
+            const currentTime = Date.now();
+            if (currentTime - lastPredictTime >= 3000) {
+                await predict();
+                lastPredictTime = currentTime;
+            }
         }
-
-        window.requestAnimationFrame(loop);[cite: 1]
+        window.requestAnimationFrame(loop);
     }
 
-    // ฟังก์ชันประมวลผลและอัปเดตการแสดงผลหน้าเว็บ
     async function predict() {
-        // วิเคราะห์ภาพปัจจุบันจากแคนวาสของกล้อง[cite: 1]
-        const prediction = await model.predict(webcam.canvas);[cite: 1]
+        if (!model || !webcam) return;
+        
+        const prediction = await model.predict(webcam.canvas);
+        
+        // ล้างข้อมูลเก่าออกแล้วสร้างกล่องแสดงผลใหม่สด ๆ ป้องกันการค้าง
+        labelContainer.innerHTML = "";
         
         for (let i = 0; i < maxPredictions; i++) {
             const className = prediction[i].className;
-            // แปลงจากเลขทศนิยม (เช่น 0.95) ให้เป็นเปอร์เซ็นต์ที่เข้าใจง่าย (เช่น 95%)
             const probabilityPercentage = (prediction[i].probability * 100).toFixed(0) + "%";
             
-            const row = labelContainer.childNodes[i];
-            row.querySelector(".class-name").innerText = className;
-            row.querySelector(".probability").innerText = probabilityPercentage;
-
-            // เพิ่มความกิมมิค: ถ้าคลาสไหนมีคะแนนมากกว่า 70% ให้เน้นแถบสีไฮไลต์สีม่วง
-            if (prediction[i].probability > 0.7) {
+            const row = document.createElement("div");
+            row.className = "prediction-row";
+            
+            // ไฮไลต์สีม่วงสำหรับคลาสที่มีเปอร์เซ็นต์ความน่าจะเป็นสูงสุดหรือมากกว่า 50%
+            if (prediction[i].probability > 0.5) {
                 row.style.borderLeft = "4px solid var(--primary-color)";
                 row.style.backgroundColor = "#e0e7ff";
             } else {
                 row.style.borderLeft = "4px solid #cbd5e1";
                 row.style.backgroundColor = "#f1f5f9";
             }
+            
+            row.innerHTML = `
+                <span class="class-name">${className}</span>
+                <span class="probability">${probabilityPercentage}</span>
+            `;
+            
+            labelContainer.appendChild(row);
         }
     }
 </script>
